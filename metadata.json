@@ -1,0 +1,6 @@
+{
+  "name": "Offline Web — Personal Digital Archive",
+  "description": "Universal digital library and offline archive for web pages, wikis, media, software, and documents with graph view and local sharing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
