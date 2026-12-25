@@ -669,6 +669,10 @@ pub fn build_status(storage: &DesktopStorage, state: &NearbyRuntimeState) -> Res
     })
 }
 
+fn should_restart_listener(is_running: bool, current_mode: &str, requested_mode: &str) -> bool {
+    is_running && current_mode != requested_mode
+}
+
 pub fn set_mode(
     storage_arc: Arc<Mutex<DesktopStorage>>,
     state: &mut NearbyRuntimeState,
@@ -680,8 +684,13 @@ pub fn set_mode(
             Ok(())
         }
         "server" | "read_only" | "sync" => {
-            let already_running = state.stop_flag.is_some();
-            if !already_running {
+            // The listener captures its mode when its thread starts. Restart it when the
+            // requested mode changes; otherwise the UI could report read_only/sync while
+            // the live listener continues enforcing the previous mode.
+            if should_restart_listener(state.stop_flag.is_some(), &state.mode, mode) {
+                state.stop_server();
+            }
+            if state.stop_flag.is_none() {
                 let identity = {
                     let storage = storage_arc.lock().map_err(|e| e.to_string())?;
                     load_or_create_tls_identity(&storage)?
@@ -1792,6 +1801,14 @@ fn handle_lan_tls_connection(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn listener_restarts_only_when_running_mode_changes() {
+        assert!(!should_restart_listener(false, "off", "server"));
+        assert!(!should_restart_listener(true, "server", "server"));
+        assert!(should_restart_listener(true, "server", "read_only"));
+        assert!(should_restart_listener(true, "read_only", "sync"));
+    }
 
     #[test]
     fn range_parser_handles_edge_cases_strictly() {
